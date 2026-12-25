@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Rift Sovereign: Bóng Thôn Phệ</title>
+    <link rel="stylesheet" href="assets/css/game.css">
+</head>
+<body class="flex flex-col items-center justify-center h-screen w-screen overflow-hidden bg-slate-950">
+
+    <!-- Game Viewport Container -->
+    <div id="game-container" class="relative w-full h-full flex items-center justify-center bg-black overflow-hidden">
+        
+        <!-- Main Game Canvas -->
+        <canvas id="gameCanvas" class="block w-full h-full cursor-crosshair"></canvas>
+        <canvas id="gameOverlayCanvas" class="pointer-events-none absolute inset-0 block w-full h-full"></canvas>
+
+        <!-- Ambient Vignette & Fog Overlay -->
+        <div class="absolute inset-0 pointer-events-none" style="background: radial-gradient(circle, transparent 82%, rgba(2, 6, 23, 0.38) 100%);"></div>
+
+        <!-- PAUSE BANNER -->
+        <div id="pause-banner" class="absolute top-6 left-1/2 -translate-x-1/2 bg-slate-950/90 border border-cyan-500/70 shadow-neon-cyan px-6 py-1.5 rounded-full text-cyan-300 font-orbitron font-extrabold text-xs md:text-sm tracking-widest hidden z-[70] flex items-center gap-2">
+            <i class="fa-solid fa-pause text-amber-400"></i> HỆ THỐNG DỪNG TRẬN ĐẤU (GAME PAUSED)
+        </div>
+
+        <!-- TOP HUD: Player Stats Bar -->
+        <div id="game-hud" class="absolute top-3 left-3 right-3 flex justify-between items-start pointer-events-none z-20 hidden">
+            <!-- Left Info (Level, HP, MP, Gold) -->
+            <div class="flex items-center gap-3 bg-slate-950/85 backdrop-blur-md p-3 rounded-2xl border border-cyan-900/60 shadow-neon-cyan pointer-events-auto">
+                <div class="w-14 h-14 md:w-16 md:h-16 rounded-xl border-2 border-cyan-400 overflow-hidden shadow-neon-cyan flex-shrink-0 bg-slate-900" title="Kaelen stickman bóng tối">
+                    <canvas id="hud-player-avatar" width="64" height="64" role="img" aria-label="Kaelen stickman bóng tối" class="w-full h-full"></canvas>
+                </div>
+
+                <div class="flex flex-col gap-1.5 w-48 md:w-64">
+                    <div class="flex justify-between items-center gap-1">
+                        <span class="font-orbitron font-black text-sm md:text-base text-cyan-400 text-glow-cyan flex items-center gap-1.5 min-w-0 truncate">
+                            <span id="hud-hero-rank" class="rank-pill rank-B">B</span>
+                            <span>LV.<span id="hud-level">1</span></span>
+                            <span id="hud-hero-name" class="truncate">Kaelen</span>
+                        </span>
+                        <button id="btn-open-system" class="px-2 py-0.5 bg-cyan-950/80 hover:bg-cyan-800/80 text-[10px] text-cyan-300 font-bold rounded border border-cyan-500/50 transition flex items-center gap-1 shadow-neon-cyan">
+                            <i class="fa-solid fa-bars"></i> [HỆ THỐNG] <span id="stat-dot" class="inline-block w-1.5 h-1.5 rounded-full bg-amber-400 hidden animate-ping"></span>
+                        </button>
+                    </div>
+
+                    <!-- HP Bar -->
+                    <div class="w-full bg-slate-900 h-3.5 rounded-full overflow-hidden border border-rose-900/60 relative shadow-inner">
+                        <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-rose-700 via-red-600 to-amber-500 transition-all duration-150" style="width: 100%;"></div>
+                        <span id="hud-hp-text" class="absolute inset-0 text-center text-[10px] font-extrabold text-white drop-shadow-md flex items-center justify-center">100 / 100</span>
+                    </div>
+
+                    <!-- MP Bar -->
+                    <div class="w-full bg-slate-900 h-2.5 rounded-full overflow-hidden border border-cyan-900/60 relative shadow-inner">
+                        <div id="hud-mp-bar" class="h-full bg-gradient-to-r from-blue-700 via-cyan-500 to-teal-400 transition-all duration-150" style="width: 100%;"></div>
+                        <span id="hud-mp-text" class="absolute inset-0 text-center text-[8px] font-extrabold text-white drop-shadow-md flex items-center justify-center">50 / 50</span>
+                    </div>
+
+                    <!-- EXP Bar & Gold -->
+                    <div class="flex justify-between items-center gap-2">
+                        <div class="w-2/3 bg-slate-950 h-1.5 rounded-full overflow-hidden border border-amber-900/40">
+                            <div id="hud-exp-bar" class="h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-300" style="width: 0%;"></div>
+                        </div>
+                        <div class="text-[11px] font-bold text-amber-400 flex items-center gap-1">
+                            <i class="fa-solid fa-coins text-amber-300"></i> <span id="hud-gold">0</span> G
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Gate / Dungeon Info Header -->
+            <div class="flex flex-col items-center bg-slate-950/85 backdrop-blur-md px-5 py-2.5 rounded-2xl border border-purple-900/60 shadow-neon-purple pointer-events-auto">
+                <div class="text-[10px] md:text-xs uppercase tracking-widest text-purple-400 font-black flex items-center gap-1" id="hud-gate-rank">
+                    <i class="fa-solid fa-dungeon"></i> CỔNG HẦM NGỤC S-RANK
+                </div>
+                <div class="font-orbitron font-extrabold text-sm md:text-lg text-purple-200 text-glow-purple" id="hud-gate-name">Vết Nứt Hư Không: Rừng Kiến Đen</div>
+                <div class="text-xs text-cyan-400 font-bold mt-1">Mục tiêu: <span id="hud-wave-count" class="text-white">TÌM TRÙM</span></div>
+            </div>
+
+            <!-- Shadow Army Count HUD -->
+            <div class="flex flex-col items-end gap-1 bg-slate-950/85 backdrop-blur-md p-3 rounded-2xl border border-purple-900/60 shadow-neon-purple pointer-events-auto">
+                <div class="font-orbitron font-bold text-xs md:text-sm text-purple-300 text-glow-purple flex items-center gap-1.5">
+                    <i class="fa-solid fa-ghost"></i> QUÂN ĐOÀN BÓNG TỐI
+                </div>
+                <div class="text-base md:text-lg font-black text-white">
+                    <span id="hud-shadow-count" class="text-cyan-400 text-glow-cyan">0</span> / <span id="hud-shadow-max" class="text-purple-300">2</span>
+                </div>
+                <div class="flex gap-1 mt-1">
+                    <button id="btn-army-manage" class="px-2 py-0.5 bg-slate-900/80 hover:bg-slate-700 border border-slate-500/50 rounded text-[10px] text-white font-bold">Quản lý</button>
+                    <button id="btn-army-attack" class="px-2 py-0.5 bg-purple-950/80 hover:bg-purple-800 border border-purple-500/50 rounded text-[10px] text-purple-200 font-bold">Tấn Công</button>
+                    <button id="btn-army-follow" class="px-2 py-0.5 bg-cyan-950/80 hover:bg-cyan-800 border border-cyan-500/50 rounded text-[10px] text-cyan-200 font-bold">Bảo Vệ</button>
+                    <button id="btn-army-free" class="px-2 py-0.5 bg-emerald-950/80 hover:bg-emerald-800 border border-emerald-500/50 rounded text-[10px] text-emerald-200 font-bold">Tự Do</button>
+                </div>
+                <p id="army-command-status" class="text-[9px] font-bold text-emerald-200">Lệnh hiện tại: Bảo vệ Kaelen</p>
+            </div>
+        </div>
+
+        <!-- BOSS HEALTH BAR OVERLAY -->
+        <div id="boss-hud" class="absolute top-20 left-1/2 -translate-x-1/2 w-11/12 max-w-xl bg-slate-950/90 backdrop-blur-md p-3 rounded-2xl border-2 border-red-600/90 shadow-2xl hidden z-20 pointer-events-none">
+            <div class="flex justify-between items-center mb-1">
+                <span id="boss-title" class="font-orbitron font-black text-red-500 text-sm md:text-base tracking-wider flex items-center gap-2 text-glow-amber">
+                    <i class="fa-solid fa-skull-crossbones"></i> CHÚA TỂ KIẾN HƯ KHÔNG (BOSS)
+                </span>
+                <span id="boss-hp-text" class="text-xs font-black text-slate-200">2000 / 2000</span>
+            </div>
+            <div class="w-full bg-slate-900 h-4 rounded-full overflow-hidden border border-red-950 shadow-inner">
+                <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-red-800 via-rose-600 to-amber-500 transition-all duration-150" style="width: 100%;"></div>
+            </div>
+        </div>
+
+        <!-- ACTION CONTROLS / SKILLS (BOTTOM RIGHT) -->
+        <div id="game-controls" class="absolute bottom-4 right-4 flex flex-col items-end gap-3 z-20 pointer-events-auto hidden">
+            <button id="btn-harvest-resource" class="hidden rounded-xl border border-emerald-400 bg-emerald-950/90 px-4 py-2 text-xs font-black text-emerald-100 shadow-lg">
+                KHAI THÁC TÀI NGUYÊN [F]
+            </button>
+            <div class="flex max-w-[calc(100vw-1.5rem)] flex-wrap items-center justify-end gap-2 md:gap-3">
+                <!-- Quick Potion -->
+                <button id="btn-use-potion" class="relative group w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-slate-900/90 border-2 border-rose-500/70 hover:border-rose-300 flex flex-col items-center justify-center shadow-lg active:scale-95 transition">
+                    <i class="fa-solid fa-flask text-rose-300 text-lg md:text-xl"></i>
+                    <span class="pixel-hud-label text-[8px] leading-tight font-black text-rose-200 mt-0.5">THUỐC [1]<br>×<span id="hud-potion-count">0</span></span>
+                </button>
+
+                <!-- Skill 1: Dash -->
+                <button id="btn-skill-dash" class="relative group w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-slate-900/90 border-2 border-cyan-500/70 hover:border-cyan-300 flex flex-col items-center justify-center shadow-neon-cyan active:scale-95 transition">
+                    <i class="fa-solid fa-bolt-lightning text-cyan-300 text-lg md:text-xl"></i>
+                    <span class="pixel-hud-label text-[8px] leading-tight font-black text-cyan-200 mt-0.5">LƯỚT<br>10 MP</span>
+                    <div id="cooldown-dash" class="absolute inset-0 bg-slate-950/85 rounded-2xl flex items-center justify-center font-bold text-cyan-400 text-xs hidden">2s</div>
+                </button>
+
+                <!-- Skill 2: Stealth -->
+                <button id="btn-skill-stealth" class="relative group w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-slate-900/90 border-2 border-purple-500/70 hover:border-purple-300 flex flex-col items-center justify-center shadow-neon-purple active:scale-95 transition">
+                    <i class="fa-solid fa-ghost text-purple-300 text-lg md:text-xl"></i>
+                    <span class="pixel-hud-label text-[8px] leading-tight font-black text-purple-200 mt-0.5">ẨN TÀNG<br>20 MP</span>
+                    <div id="cooldown-stealth" class="absolute inset-0 bg-slate-950/85 rounded-2xl flex items-center justify-center font-bold text-purple-400 text-xs hidden">8s</div>
+                </button>
+
+                <!-- Skill 3: Ruler's Authority -->
+                <button id="btn-skill-reach" class="relative group w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-slate-900/90 border-2 border-indigo-500/70 hover:border-indigo-300 flex flex-col items-center justify-center shadow-neon-purple active:scale-95 transition">
+                    <i class="fa-solid fa-hand-holding-hand text-indigo-300 text-lg md:text-xl"></i>
+                    <span class="pixel-hud-label text-[8px] leading-tight font-black text-indigo-200 mt-0.5">BÀN TAY<br>25 MP</span>
+                    <div id="cooldown-reach" class="absolute inset-0 bg-slate-950/85 rounded-2xl flex items-center justify-center font-bold text-indigo-400 text-xs hidden">5s</div>
+                </button>
+
+                <button id="btn-skill-summon" class="relative group w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-slate-900/90 border-2 border-purple-500/70 hover:border-purple-300 flex flex-col items-center justify-center shadow-neon-purple active:scale-95 transition">
+                    <i class="fa-solid fa-people-group text-purple-300 text-lg md:text-xl"></i>
+                    <span class="text-[9px] font-black text-purple-200 mt-0.5">Triệu Hồi [R]</span>
+                </button>
+
+                <!-- Skill 4: Shadow Extraction "THU PHỤC" -->
+                <button id="btn-skill-arise" class="relative w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-purple-950 border-2 border-purple-400 flex flex-col items-center justify-center shadow-neon-purple animate-pulse hover:scale-105 active:scale-95 transition hidden">
+                    <i class="fa-solid fa-wand-magic-sparkles text-purple-200 text-2xl"></i>
+                    <span class="text-[10px] font-black text-purple-100 tracking-wider">THU PHỤC</span>
+                    <span class="text-[8px] font-bold text-cyan-300">[E] THU PHỤC</span>
+                </button>
+
+                <button id="btn-auto-skills" type="button" aria-pressed="true" title="Tự dùng Ẩn Tàng khi nguy cấp và Bàn Tay khi nhiều quái. Lướt vẫn do bạn điều khiển." class="w-16 h-14 md:w-20 md:h-16 rounded-2xl bg-emerald-950/90 border-2 border-emerald-400 flex flex-col items-center justify-center shadow-lg hover:brightness-110 active:scale-95 transition">
+                    <i class="fa-solid fa-wand-sparkles text-emerald-200 text-xl"></i>
+                    <span id="auto-skills-label" class="text-[9px] font-black text-emerald-100 mt-0.5">AUTO KỸ NĂNG: BẬT</span>
+                </button>
+            </div>
+        </div>
+
+        <div id="summon-modal" class="absolute inset-0 z-[60] hidden items-center justify-center bg-slate-950/85 p-4 backdrop-blur-md">
+            <section class="system-panel flex max-h-[85vh] w-full max-w-xl flex-col gap-4 overflow-y-auto rounded-2xl p-5 text-slate-100 shadow-2xl">
+                <header class="flex items-center justify-between border-b border-purple-800/70 pb-3">
+                    <div>
+                        <p class="font-orbitron text-lg font-black text-purple-300">TRIỆU HỒI QUÂN ĐOÀN</p>
+                        <p class="mt-1 text-xs text-slate-400">Mana hiện tại: <span id="summon-current-mana" class="font-bold text-cyan-300">0 / 0</span></p>
+                    </div>
+                    <button id="btn-close-summon" class="text-xl text-slate-400 hover:text-white" aria-label="Đóng">×</button>
+                </header>
+                <p class="text-xs text-slate-300">Lính cấp càng cao càng tốn mana triệu hồi và duy trì. Chọn từng lính hoặc triệu hồi đội hình phù hợp với mana hiện có.</p>
+                <div id="summon-army-list" class="space-y-2"></div>
+                <div class="flex flex-wrap justify-between gap-2 border-t border-slate-800 pt-3">
+                    <p id="summon-cost-summary" class="self-center text-xs text-cyan-200"></p>
+                    <div class="flex gap-2">
+                        <button id="btn-summon-all" class="lobby-action-button">TRIỆU HỒI TOÀN BỘ</button>
+                        <button id="btn-close-summon-2" class="lobby-action-button">ĐÓNG</button>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div id="army-management-modal" class="absolute inset-0 z-[65] hidden items-center justify-center bg-slate-950/85 p-4 backdrop-blur-md">
+            <section class="system-panel flex max-h-[90vh] w-full max-w-2xl flex-col gap-4 overflow-y-auto rounded-2xl p-5 text-slate-100 shadow-2xl">
+                <header class="flex items-center justify-between border-b border-purple-800/70 pb-3">
+                    <div>
+                        <p class="font-orbitron text-lg font-black text-purple-300">QUẢN LÝ QUÂN ĐOÀN TRONG HẦM</p>
+                        <p class="mt-1 text-xs text-slate-400">Đang triệu hồi <span id="army-active-count" class="text-cyan-300">0 / 0</span> · Mana <span id="army-mana-current" class="text-cyan-300">0 / 0 MP</span></p>
+                        <p id="army-command-status-modal" class="mt-1 text-xs font-bold text-emerald-200">Lệnh: Bảo vệ Kaelen</p>
+                        <p id="army-boss-status" class="mt-1 hidden text-xs font-bold text-amber-300">Thủ lĩnh đã bị hạ. Có thể thu phục/lưu bóng mới rồi chọn Hoàn thành hầm ngục.</p>
+                    </div>
+                    <button id="btn-close-army-management" class="text-xl text-slate-400 hover:text-white" aria-label="Đóng">×</button>
+                </header>
+                <section class="space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="font-orbitron text-sm font-bold text-amber-300">BÓNG MỚI CHỜ LƯU (<span id="army-pending-count">0</span>)</h3>
+                            <p class="text-xs text-slate-400">Lưu từng bóng hoặc lưu toàn bộ. Bóng chưa lưu sẽ đổi thành tinh thạch khi kết thúc hầm.</p>
+                        </div>
+                        <button id="btn-retain-all-shadows" class="lobby-action-button">Lưu toàn bộ lính mới</button>
+                    </div>
+                    <div id="army-pending-list" class="space-y-2"></div>
+                    <button id="btn-extract-boss" class="lobby-action-button hidden">Thu phục thủ lĩnh vừa bị hạ</button>
+                </section>
+                <section class="space-y-2 border-t border-slate-800 pt-3">
+                    <h3 class="font-orbitron text-sm font-bold text-purple-300">LÍNH ĐÃ LƯU · TRIỆU HỒI / THU HỒI</h3>
+                    <div id="army-active-list" class="space-y-2"></div>
+                </section>
+                <div class="flex justify-end gap-2 border-t border-slate-800 pt-3">
+                    <button id="btn-army-modal-attack" class="lobby-action-button">Lệnh tấn công</button>
+                    <button id="btn-army-modal-follow" class="lobby-action-button">Bảo vệ Kaelen</button>
+                    <button id="btn-army-modal-free" class="lobby-action-button">Tự do chiến đấu & khai thác</button>
+                    <button id="btn-complete-dungeon" class="lobby-action-button hidden">Hoàn thành hầm ngục</button>
+                    <button id="btn-close-army-management-2" class="lobby-action-button">Đóng</button>
+                </div>
+            </section>
+        </div>
+
+        <!-- Roguelite card choice -->
+        <div id="card-modal" class="absolute inset-0 z-[72] hidden items-center justify-center bg-slate-950/85 p-4 backdrop-blur-md">
+            <section class="system-panel flex w-full max-w-2xl flex-col gap-4 rounded-2xl p-5 text-slate-100">
+                <header class="text-center">
+                    <p class="font-orbitron text-lg font-black text-amber-300">CHỌN THẺ CƯỜNG HÓA</p>
+                    <p class="mt-1 text-xs text-slate-400">Hiệu lực đến hết trận này. Cứ 5 quái hạ gục bạn được chọn 1 thẻ.</p>
+                </header>
+                <div id="card-choices" class="grid gap-3 md:grid-cols-3"></div>
+                <button id="btn-card-reroll" class="lobby-action-button">ĐỔI THẺ</button>
+            </section>
+        </div>
+
+        <!-- Rewarded ad offer (mock in browser, native bridge on mobile) -->
+        <div id="ad-modal" class="absolute inset-0 z-[74] hidden items-center justify-center bg-slate-950/90 p-4 backdrop-blur-md">
+            <section class="system-panel flex w-full max-w-sm flex-col gap-4 rounded-2xl p-5 text-center text-slate-100">
+                <p id="ad-title" class="font-orbitron text-lg font-black text-emerald-300">PHẦN THƯỞNG</p>
+                <p id="ad-desc" class="text-sm text-slate-300"></p>
+                <button id="btn-ad-watch" class="rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 px-4 py-3 font-orbitron text-xs font-black tracking-wider text-white disabled:opacity-60">XEM QUẢNG CÁO</button>
+                <button id="btn-ad-decline" class="text-xs font-bold text-slate-400 hover:text-white">Không, cảm ơn</button>
+            </section>
+        </div>
+
+        <!-- Chapter story -->
+        <div id="story-modal" class="absolute inset-0 z-[73] hidden items-end justify-center bg-slate-950/70 p-4 md:items-center">
+            <section class="system-panel flex w-full max-w-xl flex-col gap-3 rounded-2xl p-5 text-slate-100">
+                <p id="story-title" class="font-orbitron text-xs font-black tracking-widest text-purple-300"></p>
+                <p id="story-speaker" class="font-orbitron text-sm font-bold text-cyan-300"></p>
+                <p id="story-text" class="min-h-[4.5rem] text-base text-slate-200"></p>
+                <div class="flex justify-between gap-2">
+                    <button id="btn-story-skip" class="text-xs font-bold text-slate-400 hover:text-white">Bỏ qua</button>
+                    <button id="btn-story-next" class="lobby-action-button">TIẾP</button>
+                </div>
+            </section>
+        </div>
+
+        <!-- TOUCH JOYSTICK AREA (FOR MOBILE) -->
+        <div id="joystick-zone" class="absolute w-32 h-32 rounded-full border-2 border-cyan-500/40 bg-cyan-950/25 pointer-events-none flex items-center justify-center z-20 hidden">
+            <div id="joystick-knob" class="w-12 h-12 rounded-full bg-cyan-500/70 border border-cyan-200 shadow-neon-cyan"></div>
+        </div>
+
+        <!-- "THE SYSTEM" MENU MODAL -->
+        <div id="system-modal" class="absolute inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 z-50 hidden">
+            <div class="system-panel w-full max-w-xl rounded-2xl p-5 md:p-6 text-slate-100 shadow-2xl flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
+                
+                <div class="flex justify-between items-center border-b border-cyan-900/80 pb-3">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-shield-halved text-cyan-400 text-xl"></i>
+                        <h2 class="font-orbitron font-extrabold text-lg md:text-xl text-cyan-400 text-glow-cyan tracking-wider">HỆ THỐNG VẾT NỨT</h2>
+                    </div>
+                    <button id="btn-close-system" class="text-slate-400 hover:text-white text-xl transition">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <div class="flex gap-2 border-b border-slate-800 pb-2">
+                    <button class="sys-tab-btn active px-3 py-1.5 rounded-lg text-xs font-bold bg-cyan-900/60 border border-cyan-500/60 text-cyan-200" data-tab="tab-stats">CHỈ SỐ</button>
+                    <button class="sys-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900/80 hover:bg-slate-800 text-slate-300" data-tab="tab-quest">NHIỆM VỤ HÀNG NGÀY</button>
+                    <button class="sys-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900/80 hover:bg-slate-800 text-slate-300" data-tab="tab-shop">CỬA HÀNG</button>
+                </div>
+                <p id="system-action-notice" class="hidden rounded-lg border border-amber-700 bg-amber-950/60 p-2 text-xs text-amber-200" role="status"></p>
+
+                <!-- TAB 1: STATS ALLOCATION -->
+                <div id="tab-stats" class="sys-tab-content space-y-3">
+                    <div class="grid grid-cols-2 gap-3 bg-slate-900/60 p-3 rounded-xl border border-blue-900/40">
+                        <div>
+                            <div class="text-[11px] text-slate-400">DANH HIỆU TỐI CAO</div>
+                            <div class="font-orbitron font-bold text-amber-400 text-xs md:text-sm">RIFT SOVEREIGN</div>
+                        </div>
+                        <div>
+                            <div class="text-[11px] text-slate-400">ĐIỂM CÒN DƯ</div>
+                            <div id="stat-available-points" class="font-orbitron font-black text-cyan-400 text-base md:text-lg">0</div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="flex justify-between items-center bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-hand-fist text-red-400 w-5"></i>
+                                <span class="font-semibold text-xs md:text-sm">STR (Sát Thương):</span>
+                                <span id="stat-str-val" class="font-mono font-bold text-cyan-300">10</span>
+                            </div>
+                            <button class="btn-add-stat px-3 py-1 bg-cyan-600 hover:bg-cyan-500 rounded font-bold text-xs transition" data-stat="str">+</button>
+                        </div>
+
+                        <div class="flex justify-between items-center bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-gauge-high text-emerald-400 w-5"></i>
+                                <span class="font-semibold text-xs md:text-sm">AGI (Tốc Độ / Bạo Kích):</span>
+                                <span id="stat-agi-val" class="font-mono font-bold text-cyan-300">10</span>
+                            </div>
+                            <button class="btn-add-stat px-3 py-1 bg-cyan-600 hover:bg-cyan-500 rounded font-bold text-xs transition" data-stat="agi">+</button>
+                        </div>
+
+                        <div class="flex justify-between items-center bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-brain text-purple-400 w-5"></i>
+                                <span class="font-semibold text-xs md:text-sm">INT (Mana / Giới Hạn Bóng):</span>
+                                <span id="stat-int-val" class="font-mono font-bold text-cyan-300">10</span>
+                            </div>
+                            <button class="btn-add-stat px-3 py-1 bg-cyan-600 hover:bg-cyan-500 rounded font-bold text-xs transition" data-stat="int">+</button>
+                        </div>
+
+                        <div class="flex justify-between items-center bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-heart text-rose-500 w-5"></i>
+                                <span class="font-semibold text-xs md:text-sm">VIT (Máu Tối Đa):</span>
+                                <span id="stat-vit-val" class="font-mono font-bold text-cyan-300">10</span>
+                            </div>
+                            <button class="btn-add-stat px-3 py-1 bg-cyan-600 hover:bg-cyan-500 rounded font-bold text-xs transition" data-stat="vit">+</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: DAILY QUEST -->
+                <div id="tab-quest" class="sys-tab-content space-y-3 hidden">
+                    <div class="bg-blue-950/30 p-3 rounded-xl border border-blue-800/40">
+                        <div class="text-xs font-bold text-cyan-400 tracking-wider mb-1 flex items-center gap-1.5">
+                            <i class="fa-solid fa-scroll"></i> NHIỆM VỤ HÀNG NGÀY: SỨC MẠNH QUÂN VƯƠNG
+                        </div>
+                        <p class="text-xs text-slate-300">Hoàn thành nhiệm vụ rèn luyện để tránh rơi vào [Khu Vực Trừng Phạt].</p>
+                    </div>
+
+                    <div class="space-y-2 text-xs">
+                        <div class="p-2.5 bg-slate-900/80 rounded-lg border border-slate-800 flex justify-between items-center">
+                            <span>1. Tiêu diệt quái vật hầm ngục</span>
+                            <span id="quest-kills-text" class="font-bold text-amber-400">0 / 15</span>
+                        </div>
+                        <div class="p-2.5 bg-slate-900/80 rounded-lg border border-slate-800 flex justify-between items-center">
+                            <span>2. Thu phục Lính Bóng Tối</span>
+                            <span id="quest-arise-text" class="font-bold text-purple-400">0 / 3</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: SHOP / EQUIPMENT -->
+                <div id="tab-shop" class="sys-tab-content space-y-3 hidden">
+                    <div class="text-xs text-slate-300">Nâng cấp vũ khí & đạo cụ hỗ trợ chiến đấu bằng Vàng thu thập được.</div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <div class="p-3 bg-slate-900/80 rounded-xl border border-slate-800 flex justify-between items-center">
+                            <div>
+                                <div class="font-bold text-xs text-cyan-300">Song Đao Hắc Tinh</div>
+                                <div class="text-[10px] text-slate-400">Vũ khí · +5 STR</div>
+                            </div>
+                            <button id="btn-buy-weapon" class="px-3 py-1 bg-amber-600 hover:bg-amber-500 rounded text-xs font-bold text-white">50 G</button>
+                        </div>
+
+                        <div class="p-3 bg-slate-900/80 rounded-xl border border-slate-800 flex justify-between items-center">
+                            <div>
+                                <div class="font-bold text-xs text-rose-400">Thuốc Hồi Máu / Mana</div>
+                                <div class="text-[10px] text-slate-400">Lưu trong kho · hồi đầy HP & MP</div>
+                            </div>
+                            <button id="btn-buy-potion" class="px-3 py-1 bg-amber-600 hover:bg-amber-500 rounded text-xs font-bold text-white">30 G</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end pt-2 border-t border-slate-800">
+                    <button id="btn-close-system-2" class="px-5 py-2 bg-gradient-to-r from-cyan-600 to-blue-600 hover:brightness-110 rounded-xl font-bold text-xs shadow-neon-cyan">
+                        QUAY LẠI TRẬN ĐẤU
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MOBILE RPG HOME / LOBBY OVERLAY (Transparent center over live 3D Hero Stage) -->
+        <section id="lobby-screen" class="lobby-shell absolute inset-0 z-40 flex flex-col justify-between pointer-events-none">
+            <!-- Top Mobile Resource & Profile Bar -->
+            <header class="lobby-topbar pointer-events-auto">
+                <button id="btn-open-stats-top" type="button" class="lobby-profile-pill" title="Xem chỉ số & nâng cấp">
+                    <div class="lobby-avatar-ring">
+                        <canvas id="lobby-player-art" width="64" height="64" role="img" aria-label="Chân dung anh hùng" class="h-full w-full"></canvas>
+                    </div>
+                    <div class="min-w-0 text-left">
+                        <div class="flex items-center gap-1.5">
+                            <span id="lobby-header-hero" class="font-orbitron text-xs font-black tracking-wide text-white truncate">KAELEN</span>
+                            <span class="rounded bg-cyan-500/20 px-1.5 py-0.5 font-orbitron text-[10px] font-black text-cyan-300">LV.<span id="lobby-level">1</span></span>
+                        </div>
+                        <div class="mt-1 h-1.5 w-24 sm:w-32 overflow-hidden rounded-full bg-slate-900/90 border border-slate-700/80">
+                            <div id="lobby-exp-bar" class="h-full bg-gradient-to-r from-amber-400 to-yellow-200 transition-all duration-300" style="width:0%"></div>
+                        </div>
+                        <div id="lobby-exp-text" class="mt-0.5 text-[10px] font-semibold text-slate-400">0 / 100 EXP</div>
+                    </div>
+                </button>
+
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                    <div class="lobby-currency-pill" title="Vàng">
+                        <i class="fa-solid fa-coins text-amber-300 text-xs"></i>
+                        <span id="lobby-gold" class="font-orbitron text-xs font-extrabold text-amber-100">0</span>
+                    </div>
+                    <button id="btn-gems-top" type="button" class="lobby-currency-pill lobby-currency-gems" title="Ngọc Hắc Tinh — Mở Triệu Hồi">
+                        <i class="fa-solid fa-gem text-fuchsia-300 text-xs"></i>
+                        <span id="lobby-gems" class="font-orbitron text-xs font-extrabold text-fuchsia-100">1000</span>
+                        <span class="lobby-currency-plus">+</span>
+                    </button>
+                    <div class="lobby-currency-pill lobby-currency-cores" title="Tinh Thạch Hầm Ngục">
+                        <i class="fa-solid fa-diamond text-cyan-300 text-xs"></i>
+                        <span id="lobby-cores" class="font-orbitron text-xs font-extrabold text-cyan-100">0</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Floating Toast Notices -->
+            <div class="pointer-events-none fixed left-1/2 top-[4.5rem] z-50 flex w-[min(92vw,32rem)] -translate-x-1/2 flex-col gap-1.5">
+                <p id="profile-save-error" class="pointer-events-auto hidden rounded-xl border border-red-500/70 bg-red-950/90 px-3.5 py-2 text-center text-xs font-bold text-red-100 shadow-lg backdrop-blur-md" role="alert"></p>
+                <p id="lobby-notice" class="pointer-events-auto hidden rounded-xl border border-cyan-400/60 bg-slate-950/90 px-3.5 py-2 text-center text-xs font-bold text-cyan-100 shadow-lg backdrop-blur-md" role="status"></p>
+            </div>
+
+            <!-- Main Stage / Sheet Area -->
+            <main class="relative flex-1 min-h-0 flex flex-col">
+                <!-- TAB 0: HOME 3D HERO SHOWCASE -->
+                <div id="lobby-overview" class="lobby-tab-panel relative flex flex-1 flex-col justify-between overflow-hidden">
+                    <!-- Invisible Drag-to-Spin / Tap-to-Slash 3D Stage Zone -->
+                    <div id="lobby-stage-hit" class="pointer-events-auto absolute inset-0 cursor-grab active:cursor-grabbing" aria-label="Kéo để xoay anh hùng 3D"></div>
+
+                    <!-- Left & Right Floating Mobile Action Rails -->
+                    <div class="pointer-events-none relative z-10 flex items-start justify-between px-3 pt-2 sm:px-5 sm:pt-4">
+                        <div class="pointer-events-auto flex flex-col gap-2">
+                            <button id="btn-open-stats-drawer" type="button" class="lobby-rail-btn">
+                                <span id="badge-stat-points" class="lobby-dot hidden"></span>
+                                <i class="fa-solid fa-sliders text-cyan-300"></i>
+                                <span>Chỉ số</span>
+                            </button>
+                            <button id="btn-quick-patrol" type="button" class="lobby-rail-btn">
+                                <span id="badge-patrol-ready" class="lobby-dot hidden"></span>
+                                <i class="fa-solid fa-clock-rotate-left text-emerald-300"></i>
+                                <span>Tuần tra</span>
+                            </button>
+                            <button id="btn-lobby-open-inventory" type="button" class="lobby-rail-btn">
+                                <i class="fa-solid fa-box-open text-amber-300"></i>
+                                <span>Kho đồ</span>
+                            </button>
+                        </div>
+
+                        <div class="pointer-events-auto flex flex-col gap-2">
+                            <button id="btn-lobby-open-summon" type="button" class="lobby-rail-btn lobby-rail-gold">
+                                <i class="fa-solid fa-wand-magic-sparkles text-amber-300"></i>
+                                <span>Triệu hồi</span>
+                            </button>
+                            <button id="btn-lobby-open-heroes" type="button" class="lobby-rail-btn">
+                                <i class="fa-solid fa-users-rays text-fuchsia-300"></i>
+                                <span>Đổi tướng</span>
+                            </button>
+                            <button id="btn-lobby-open-equipment" type="button" class="lobby-rail-btn">
+                                <i class="fa-solid fa-shield-halved text-purple-300"></i>
+                                <span>Trang bị</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Bottom Focal Cluster: Hero Nameplate + Gate Selector + Primary Battle CTA -->
+                    <div class="pointer-events-none relative z-10 mt-auto flex flex-col items-center gap-2.5 px-3 pb-3 sm:pb-4">
+                        <p class="text-[11px] font-semibold tracking-wide text-slate-300/75 drop-shadow">Kéo ngang để xoay anh hùng · Chạm để thử chiêu</p>
+
+                        <!-- Active Hero Nameplate -->
+                        <div class="pointer-events-auto lobby-hero-plate">
+                            <div class="flex flex-wrap items-center justify-center gap-2">
+                                <span id="lobby-hero-rank" class="rank-pill rank-B">B</span>
+                                <h2 id="lobby-hero-name" class="font-orbitron text-lg font-black tracking-wide text-white sm:text-xl">Kaelen Voss</h2>
+                                <span id="lobby-hero-stars" class="text-xs font-bold text-amber-300">★</span>
+                            </div>
+                            <p id="lobby-hero-title" class="text-[11px] font-bold text-purple-200/90">Thợ Săn Hắc Tinh · Song Đao</p>
+                            <p id="lobby-hero-passive" class="mt-0.5 text-xs text-cyan-200">+10% EXP nhận được sau mỗi hầm.</p>
+                        </div>
+
+                        <!-- Gate Selector & Battle Action Row -->
+                        <div class="pointer-events-auto lobby-battle-cluster">
+                            <div class="lobby-gate-bar">
+                                <button id="btn-gate-prev" type="button" class="lobby-gate-nav" aria-label="Chương trước"><i class="fa-solid fa-chevron-left"></i></button>
+                                <div class="min-w-0 flex-1 text-center">
+                                    <div class="flex flex-col items-center gap-0.5 text-[10px] font-extrabold tracking-wider">
+                                        <span id="lobby-gate-rank" class="text-purple-300">CỔNG HẦM NGỤC · E-RANK</span>
+                                        <span id="lobby-gate-chapter" class="text-amber-200">Chương 1</span>
+                                    </div>
+                                    <div id="lobby-gate-name" class="mt-0.5 font-orbitron text-sm font-black text-white truncate sm:text-base">Tàn Tích Ngầm: Hầm Mộ Cổ</div>
+                                    <div class="mt-0.5 flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-slate-300">
+                                        <span id="lobby-gate-enemies" class="truncate max-w-full text-cyan-200/90">Quái: Kiếm Sĩ Xương · Slime</span>
+                                        <span class="rounded-full bg-purple-950/80 border border-purple-500/40 px-2 py-0.5 text-[10px] text-purple-200 font-bold"><span id="lobby-shadow-count">0</span> lính</span>
+                                    </div>
+                                    <p id="lobby-gate-description" class="hidden"></p>
+                                </div>
+                                <button id="btn-gate-next" type="button" class="lobby-gate-nav" aria-label="Chương sau"><i class="fa-solid fa-chevron-right"></i></button>
+                            </div>
+
+                            <button id="btn-enter-dungeon" type="button" class="lobby-play-cta">
+                                <span class="lobby-play-cta-sheen"></span>
+                                <i class="fa-solid fa-bolt text-amber-200"></i>
+                                <span>VÀO VẾT NỨT</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Slide-over Stats, Army Rank & Quick Shop Drawer -->
+                    <div id="lobby-stats-drawer" class="pointer-events-auto absolute inset-0 z-30 hidden items-center justify-center bg-slate-950/70 p-3 backdrop-blur-sm">
+                        <div class="lobby-sheet max-h-full w-full max-w-lg space-y-4 overflow-y-auto p-4 sm:p-5">
+                            <header class="flex items-center justify-between border-b border-slate-700/70 pb-3">
+                                <div>
+                                    <h3 class="font-orbitron text-base font-black text-cyan-300">CHỈ SỐ &amp; CƯỜNG HÓA</h3>
+                                    <p class="mt-0.5 text-xs text-slate-400">Điểm dư: <span id="lobby-points" class="font-bold text-cyan-300">0</span> · Hầm đã vượt: <span id="lobby-dungeons-cleared" class="font-bold text-amber-300">0</span></p>
+                                </div>
+                                <button id="btn-close-stats-drawer" type="button" class="lobby-gate-nav" aria-label="Đóng">×</button>
+                            </header>
+
+                            <div class="grid grid-cols-2 gap-2">
+                                <div class="lobby-stat"><span>SỨC MẠNH</span><b id="lobby-str">10</b><button class="lobby-stat-add" data-lobby-stat="str" aria-label="Tăng sức mạnh">+</button></div>
+                                <div class="lobby-stat"><span>TỐC ĐỘ</span><b id="lobby-agi">10</b><button class="lobby-stat-add" data-lobby-stat="agi" aria-label="Tăng tốc độ">+</button></div>
+                                <div class="lobby-stat"><span>TRÍ TUỆ</span><b id="lobby-int">10</b><button class="lobby-stat-add" data-lobby-stat="int" aria-label="Tăng trí tuệ">+</button></div>
+                                <div class="lobby-stat"><span>SỨC BỀN</span><b id="lobby-vit">10</b><button class="lobby-stat-add" data-lobby-stat="vit" aria-label="Tăng sức bền">+</button></div>
+                            </div>
+
+                            <div class="rounded-xl border border-purple-500/40 bg-purple-950/35 p-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <p class="font-orbitron text-xs font-bold text-purple-200">CƯỜNG HÓA QUÂN ĐOÀN · BẬC <span id="lobby-shadow-rank">0 / 5</span></p>
+                                        <p id="lobby-shadow-bonus" class="mt-0.5 text-xs text-slate-300">Quân đoàn nhận thêm chỉ số</p>
+                                        <p class="mt-0.5 text-xs text-amber-300">Chi phí: <span id="lobby-shadow-upgrade-cost">2 tinh thạch</span></p>
+                                    </div>
+                                    <button id="btn-upgrade-shadows" class="lobby-action-button">Nâng bậc</button>
+                                </div>
+                            </div>
+
+                            <div class="space-y-2 border-t border-slate-800 pt-3">
+                                <h4 class="font-orbitron text-xs font-bold text-amber-300">MUA NHANH</h4>
+                                <div class="grid gap-2 sm:grid-cols-2">
+                                    <div class="lobby-item-card">
+                                        <div><div class="text-sm font-bold text-cyan-300">Song Đao Hắc Tinh</div><div class="text-xs text-slate-400">+5 STR · 50 G</div></div>
+                                        <button id="lobby-buy-weapon" class="lobby-action-button">Mua</button>
+                                    </div>
+                                    <div class="lobby-item-card">
+                                        <div><div class="text-sm font-bold text-rose-300">Thuốc Hồi Phục</div><div class="text-xs text-slate-400">Đầy HP/MP · 30 G</div></div>
+                                        <button id="lobby-buy-potion" class="lobby-action-button">Mua</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUB-SCREEN FLOATING GLASS SHEETS -->
+                <div id="lobby-sheet-viewport" class="pointer-events-auto hidden flex-1 overflow-y-auto px-3 py-3 sm:px-6 sm:py-4">
+                    <div class="mx-auto max-w-5xl space-y-4">
+                        <section id="lobby-summon" class="lobby-tab-panel hidden space-y-4">
+                            <div class="lobby-sheet flex flex-wrap items-center justify-between gap-3 p-4">
+                                <div>
+                                    <h2 class="font-orbitron text-lg font-black text-amber-300 text-glow-amber">Cổng Triệu Hồi Anh Hùng</h2>
+                                    <p id="summon-pity-status" class="mt-1 text-xs text-cyan-200">Bảo hiểm: còn 30 lượt chắc chắn S+ · còn 60 lượt chắc chắn SS–SSS</p>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="rounded-lg border border-fuchsia-600/60 bg-fuchsia-950/60 px-3 py-1.5 text-xs font-bold text-fuchsia-200"><i class="fa-solid fa-gem mr-1"></i><span id="summon-gems-balance">1000</span> Ngọc</span>
+                                    <span class="rounded-lg border border-amber-600/60 bg-amber-950/60 px-3 py-1.5 text-xs font-bold text-amber-200"><i class="fa-solid fa-coins mr-1"></i><span id="summon-gold-balance">0</span> G</span>
+                                    <button id="btn-free-ad-summon" class="lobby-action-button border-emerald-400/80 text-emerald-200">Triệu hồi miễn phí (QC)</button>
+                                </div>
+                            </div>
+                            <div id="lobby-summon-banners" class="grid gap-4 lg:grid-cols-3"></div>
+                        </section>
+
+                        <section id="lobby-heroes" class="lobby-tab-panel lobby-sheet hidden space-y-4 p-4 sm:p-5">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <h2 class="font-orbitron text-lg font-black text-fuchsia-300">Bộ Sưu Tập Anh Hùng (<span id="heroes-owned-count">1 / 15</span>)</h2>
+                                    <p id="heroes-collection-bonus" class="mt-1 text-xs text-emerald-300">Buff Bộ Sưu Tập: +0% toàn chỉ số (+2% mỗi anh hùng mở khóa)</p>
+                                </div>
+                                <div id="heroes-rank-filters" class="flex flex-wrap gap-1.5">
+                                    <button class="lobby-tab-button active" data-hero-filter="ALL">Tất cả</button>
+                                    <button class="lobby-tab-button" data-hero-filter="SSS">SSS</button>
+                                    <button class="lobby-tab-button" data-hero-filter="SS">SS</button>
+                                    <button class="lobby-tab-button" data-hero-filter="S">S</button>
+                                    <button class="lobby-tab-button" data-hero-filter="SR">SR</button>
+                                    <button class="lobby-tab-button" data-hero-filter="A">A</button>
+                                    <button class="lobby-tab-button" data-hero-filter="B">B</button>
+                                </div>
+                            </div>
+                            <div id="lobby-heroes-grid" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
+                        </section>
+
+                        <section id="lobby-inventory" class="lobby-tab-panel lobby-sheet hidden p-4 sm:p-5">
+                            <div class="mb-3 flex items-center justify-between gap-2">
+                                <h2 class="font-orbitron text-lg font-bold text-cyan-300">Kho Vật Phẩm</h2>
+                                <button type="button" class="lobby-action-button" data-switch-tab="lobby-equipment">Xem Trang Bị</button>
+                            </div>
+                            <div id="lobby-inventory-list" class="space-y-2"></div>
+                        </section>
+
+                        <section id="lobby-equipment" class="lobby-tab-panel lobby-sheet hidden p-4 sm:p-5">
+                            <div class="mb-3 flex items-center justify-between gap-2">
+                                <h2 class="font-orbitron text-lg font-bold text-purple-300">Trang Bị Nhân Vật</h2>
+                                <button type="button" class="lobby-action-button" data-switch-tab="lobby-inventory">Mở Kho Đồ</button>
+                            </div>
+                            <div id="lobby-equipment-slots" class="mb-5 grid gap-2 md:grid-cols-3"></div>
+                            <h3 class="mb-2 font-orbitron text-sm font-bold text-amber-300">Trang bị sở hữu</h3>
+                            <div id="lobby-equipment-owned" class="space-y-2"></div>
+                        </section>
+
+                        <section id="lobby-workshop" class="lobby-tab-panel hidden">
+                            <div id="lobby-workshop-content" class="space-y-4"></div>
+                        </section>
+
+                        <section id="lobby-army" class="lobby-tab-panel lobby-sheet hidden p-4 sm:p-5">
+                            <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+                                <div>
+                                    <h2 class="font-orbitron text-lg font-bold text-purple-300">Quân Đoàn Bóng Tối</h2>
+                                    <p class="mt-1 text-sm text-slate-300">Sở hữu <span id="lobby-army-owned-count" class="font-bold text-purple-200">0</span> lính · Giới hạn triệu hồi: <span id="lobby-army-capacity" class="font-bold text-cyan-200">0</span></p>
+                                    <p class="mt-1 text-xs text-slate-400">Giải trừ lính sẽ đổi thành tinh thạch hầm ngục.</p>
+                                </div>
+                                <span class="rounded-lg border border-cyan-700/70 bg-slate-950/70 px-3 py-1.5 text-sm font-bold text-cyan-200"><span id="lobby-army-mana">0</span> MP tối đa</span>
+                            </div>
+                            <div id="lobby-army-merge" class="mb-3 flex flex-wrap gap-2"></div>
+                            <div id="lobby-army-roster" class="grid gap-2 md:grid-cols-2"></div>
+                        </section>
+                    </div>
+                </div>
+            </main>
+
+            <!-- Fixed Mobile Bottom Navigation Dock -->
+            <nav class="lobby-dock pointer-events-auto" aria-label="Điều hướng chính">
+                <button class="lobby-dock-btn lobby-tab-button active" data-lobby-tab="lobby-overview">
+                    <i class="fa-solid fa-house"></i>
+                    <span>Sảnh</span>
+                </button>
+                <button class="lobby-dock-btn lobby-dock-gold lobby-tab-button" data-lobby-tab="lobby-summon">
+                    <span id="badge-summon-ready" class="lobby-dot hidden"></span>
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span>Triệu hồi</span>
+                </button>
+                <button class="lobby-dock-btn lobby-tab-button" data-lobby-tab="lobby-heroes">
+                    <span id="dock-hero-count" class="lobby-dock-pill">1/15</span>
+                    <i class="fa-solid fa-user-shield"></i>
+                    <span>Anh hùng</span>
+                </button>
+                <button class="lobby-dock-btn lobby-tab-button" data-lobby-tab="lobby-army">
+                    <span id="badge-army-merge" class="lobby-dot hidden"></span>
+                    <i class="fa-solid fa-ghost"></i>
+                    <span>Quân đoàn</span>
+                </button>
+                <button class="lobby-dock-btn lobby-tab-button" data-lobby-tab="lobby-equipment">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    <span>Trang bị</span>
+                </button>
+                <button class="lobby-dock-btn lobby-tab-button" data-lobby-tab="lobby-workshop">
+                    <i class="fa-solid fa-hammer"></i>
+                    <span>Xưởng</span>
+                </button>
+            </nav>
+        </section>
+
+        <!-- GACHA SUMMON REVEAL MODAL -->
+        <div id="gacha-result-modal" class="absolute inset-0 z-[76] hidden items-center justify-center bg-slate-950/92 p-4 backdrop-blur-lg">
+            <section class="system-panel flex max-h-[90vh] w-full max-w-4xl flex-col gap-4 overflow-y-auto rounded-2xl p-5 text-slate-100 shadow-2xl">
+                <header class="flex items-center justify-between border-b border-amber-700/60 pb-3">
+                    <div>
+                        <p id="gacha-result-title" class="font-orbitron text-lg font-black text-amber-300 text-glow-amber">KẾT QUẢ TRIỆU HỒI</p>
+                        <p id="gacha-result-subtitle" class="mt-0.5 text-xs text-slate-300"></p>
+                    </div>
+                    <button id="btn-close-gacha" class="text-xl text-slate-400 hover:text-white" aria-label="Đóng">×</button>
+                </header>
+                <div id="gacha-result-cards" class="grid gap-3 grid-cols-2 sm:grid-cols-3 md:grid-cols-5"></div>
+                <div class="flex flex-wrap justify-end gap-2 border-t border-slate-800 pt-3">
+                    <button id="btn-gacha-equip-best" class="lobby-action-button hidden border-emerald-400/80 text-emerald-200">RA TRẬN ANH HÙNG MẠNH NHẤT</button>
+                    <button id="btn-gacha-again" class="lobby-action-button border-amber-400/80 text-amber-200">TRIỆU HỒI TIẾP</button>
+                    <button id="btn-close-gacha-2" class="lobby-action-button">ĐÓNG</button>
+                </div>
+            </section>
+        </div>
+
+        <!-- GAME OVER OVERLAY -->
+        <div id="game-result-modal" class="absolute inset-0 bg-slate-950/90 backdrop-blur-lg flex items-center justify-center p-4 z-50 hidden">
+            <div class="system-panel w-full max-w-md rounded-2xl p-6 text-center shadow-2xl flex flex-col items-center gap-4 border-2" id="result-border">
+                <h1 id="result-title" class="font-orbitron font-black text-2xl md:text-3xl text-glow-cyan">GATE CLEARED!</h1>
+                <p id="result-desc" class="text-sm text-slate-300">Bạn đã dọn sạch hầm ngục và thu phục sức mạnh tối thượng!</p>
+                
+                <div class="bg-slate-900/80 p-4 rounded-xl border border-slate-800 w-full text-left space-y-1 text-sm">
+                    <div class="flex justify-between"><span class="text-slate-400">Quái vật hạ gục:</span><span id="result-kills" class="font-bold text-cyan-300">0</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Lính bóng thu phục:</span><span id="result-shadows" class="font-bold text-purple-400">0</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Kinh nghiệm nhận được:</span><span id="result-exp" class="font-bold text-amber-400">+0 EXP</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Vàng thưởng:</span><span id="result-gold" class="font-bold text-amber-300">+0 G</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Ngọc Hắc Tinh:</span><span id="result-gems" class="font-bold text-fuchsia-300">+0 Ngọc</span></div>
+                    <div class="flex justify-between gap-4"><span class="text-slate-400">Vật phẩm nhận được:</span><span id="result-items" class="text-right font-bold text-purple-300">Chưa có</span></div>
+                </div>
+
+                <button id="btn-restart-game" class="w-full py-3 bg-gradient-to-r from-cyan-600 via-blue-600 to-purple-600 hover:brightness-110 rounded-xl font-bold font-orbitron text-white shadow-neon-cyan transition">
+                    CHINH PHỤC CỔNG TIẾP THEO
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+</body>
+</html>

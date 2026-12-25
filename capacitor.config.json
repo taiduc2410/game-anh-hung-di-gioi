@@ -1,0 +1,8 @@
+{
+  "appId": "com.example.riftsovereign",
+  "appName": "Rift Sovereign",
+  "webDir": "dist",
+  "backgroundColor": "#02040a",
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "always" }
+}
